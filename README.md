@@ -1,40 +1,113 @@
 # AI Career Intelligence Platform
 
-An AI-powered **Career Copilot** that helps users analyze their skills, projects, resume, learning progress, and target career role to build a personalized and evidence-based career roadmap.
+Compare career paths, see which skills a role requires, and work through a learning plan built from your profile and PDF resume. The dashboard connects your next learning step with job matches and hiring trends.
 
-Unlike a basic job recommendation system, this platform explains **why** a recommendation is made, identifies the evidence behind it, and converts recommendations into measurable actions.
+## Explore the platform
 
-## Key Features
+| Page | What you can do |
+| --- | --- |
+| Profile and resume | Add skills, interests and a target role. Upload a PDF to extract additional skills. |
+| Careers | Compare five paths using skill coverage, semantic similarity and your selected goal. |
+| Skill gap | See which requirements you already meet and how often missing skills appear in the job catalog. |
+| Roadmap | Complete practice tasks and a portfolio project. Progress is saved per account and career path. |
+| Jobs | Review personalized matches, inspect the reasons behind each score and save jobs. |
+| Market | Compare skill demand, hiring locations and advertised salary ranges across Indian IT postings sampled from Adzuna. |
 
-- Profile and Skill Graph
-- Resume Intelligence and skill extraction
-- Career Role Matching with fit scores
-- Skill Gap Analysis
-- AI-generated learning roadmaps
-- Personalized Project Recommendations
-- Resume and Portfolio Feedback
-- Job Description Intelligence
-- Progress Tracking Dashboard
-- AI Career Copilot Chat
-- Evidence-based recommendations using RAG
+The five paths are Backend Developer, Software Engineer, Data Analyst, Machine Learning Engineer and Cloud Engineer. Their requirements and exercises come from a curated catalog. Completing a roadmap step records progress. Update your profile to reflect new skills.
 
-## Tech Stack
+## Run locally
 
-- **Frontend:** React 19 + Vite + TypeScript, Tailwind CSS (see [`frontend/`](frontend))
-- **Backend:** NestJS (TypeScript) modular monolith (see [`Backend/`](Backend))
-- **Database:** PostgreSQL 15 with pgvector (HNSW cosine similarity), via Prisma ORM
-- **Cache & Rate Limiting:** Redis
-- **AI:** Embeddings-based semantic matching; LLM/RAG features are planned but not yet implemented
-- **Authentication:** JWT (access + rotating refresh tokens), Argon2id password hashing
-- **Deployment:** Docker Compose (backend + Postgres + Redis)
+Use Node.js 22.12+ or 24 LTS with npm and Docker Compose v2. The commands below use PowerShell and start from the repository root. If PostgreSQL with pgvector and Redis already run locally, reuse those services and skip the Docker command.
 
-## Running the Full Stack Locally
+### 1. Configure the environment
 
-1. **Backend** — see [`Backend/README.md`](Backend/README.md) for full setup (Docker Compose, migrations, seed data). It serves the API at `http://localhost:3000/v1`, with Swagger docs at `/v1/docs`.
-2. **Frontend** — `cd frontend && cp .env.example .env && npm install && npm run dev`, served at `http://localhost:5173`. `VITE_API_BASE_URL` in `.env` must point at the backend's `/v1` base URL.
-3. The backend's `CORS_ORIGINS` (see `Backend/.env.example`) must include the frontend's dev origin (`http://localhost:5173` by default).
+~~~powershell
+if (!(Test-Path Backend/.env)) { Copy-Item Backend/.env.example Backend/.env }
+if (!(Test-Path frontend/.env)) { Copy-Item frontend/.env.example frontend/.env }
+~~~
 
-**Current integration status:** the frontend's UI is fully built; its `src/services/api/` layer is wired to the real backend for auth, profiles, job matching, and market skill-trends/salary-benchmarks. Resume analysis, AI-generated roadmaps, career recommendations, and notifications remain backed by mock data because those modules (Resume, AI Worker, Notifications) don't have backend implementations yet — each mocked file documents exactly why. See `Backend/ASSUMPTIONS.md` for the full list of integration decisions and known limitations.
+- In [Backend/.env.example](Backend/.env.example), the database and Redis defaults match the [Compose services](Backend/docker-compose.yml). For an existing installation, set `DATABASE_URL`, `DIRECT_URL` and `REDIS_URL` in `Backend/.env` to match your local services.
+- Set distinct random values for `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET`, each at least 32 characters long. Keep credentials in the backend environment.
+- The [frontend configuration](frontend/.env.example) uses `VITE_API_BASE_URL=http://localhost:3000/v1`. If you change the frontend port, include its origin in the backend's `CORS_ORIGINS`.
+
+### 2. Start the API
+
+~~~powershell
+Set-Location Backend
+npm ci
+docker compose up -d --wait postgres redis
+npm run prisma:generate
+npm run prisma:deploy
+npm run prisma:seed
+npm run start:dev
+~~~
+
+The migrations enable pgvector and pgcrypto. The optional seed supplies synthetic jobs for trying out matching on a fresh database. The first matching request downloads the quantized MiniLM model into `Backend/.models` and may take longer than subsequent requests.
+
+Open [Swagger API documentation](http://localhost:3000/v1/docs) to inspect the routes.
+
+### 3. Start the web app
+
+Open a second terminal at the repository root.
+
+~~~powershell
+Set-Location frontend
+npm ci
+npm run dev
+~~~
+
+[Create an account](http://localhost:5173/signup), finish onboarding and open [your dashboard](http://localhost:5173/dashboard). Try changing the target in [Skill Gap](http://localhost:5173/skill-gap), then follow the roadmap link and complete a step. Reload to check that progress persists.
+
+## Enable Adzuna market insights
+
+1. [Register for Adzuna API access](https://developer.adzuna.com/signup) and obtain your application ID and key.
+2. Set both entries in `Backend/.env` using your own values.
+
+   ~~~dotenv
+   ADZUNA_APP_ID=your_app_id
+   ADZUNA_APP_KEY=your_app_key
+   ~~~
+
+3. Restart the API. Sign in and open [Market Intelligence](http://localhost:5173/market). Check the latest import time and posting count. Without credentials, imports pause and the rest of the app remains available.
+
+The backend checks for a missing daily sample at startup and schedules an import at **02:00 Asia/Kolkata** while running. Each import requests up to 50 recent Indian IT listings from [The Adzuna API](https://www.adzuna.in/). The market page reports this sample separately from the seeded matching catalog.
+
+| Metric | How to read it |
+| --- | --- |
+| Demand | Counts distinct posting IDs mentioning each recognized skill in the selected 7, 30 or 90 days. |
+| Growth | Compares posting counts with the preceding equal period. A 7-day comparison needs 14 consecutive daily samples and a nonzero prior count for that skill. |
+| Salary | Shows the median and middle 50% of disclosed salary midpoints in INR lakh per year. Each role and location needs at least three observations. Predicted salaries are excluded. |
+
+The page uses authenticated `GET /v1/market/live?days=30`. The older market overview, skill-trend and benchmark routes serve illustrative data. If an import fails, the page retains the last successful sample and flags the delay.
+
+## Verify changes
+
+Run these commands from the repository root.
+
+~~~powershell
+npm --prefix Backend run lint
+npm --prefix Backend test -- --runInBand
+npm --prefix Backend run test:e2e
+npm --prefix Backend run build
+npm --prefix frontend run lint
+npm --prefix frontend test
+npm --prefix frontend run build
+~~~
+
+For integration checks, build the backend first and point it at a migrated local development database. The [live test](Backend/test/live.cjs) creates temporary accounts and records, exercises PostgreSQL and pgvector, and cleans up its test data. It uses controlled Adzuna responses to test imports and outage recovery. Verify external API access separately through the market page.
+
+~~~powershell
+npm --prefix Backend run test:live:redis
+~~~
+
+Use `npm --prefix Backend run test:live` to run the database checks without Redis.
+
+## Architecture
+
+- [Frontend](frontend) uses React 19, TypeScript, Vite and Tailwind CSS, with GSAP, Lenis and Motion for interactions.
+- [Backend](Backend) uses NestJS, Prisma, JWT authentication and Argon2id password hashing.
+- PostgreSQL stores profiles, roadmap progress, jobs, embeddings and market samples. Redis supports caching and rate limiting.
+- [Local embeddings](Backend/src/shared/local-embeddings.ts) use MiniLM through Transformers.js. [Career scoring](Backend/src/matching/career-plan.ts) combines up to 70 points for skill coverage, 20 for semantic similarity and 10 for the selected goal.
 
 ## Team of 4
 
@@ -45,26 +118,8 @@ Unlike a basic job recommendation system, this platform explains **why** a recom
 | **Member 3** | Frontend, Dashboard and UX |
 | **Member 4** | Data Pipeline, RAG, DevOps and QA |
 
-## Project Flow
+## Future work
 
-`User → Web App → API → Profile/Resume/Job Services → Recommendation Engine → LLM/RAG → PostgreSQL + Vector DB → Dashboard`
-
-## Core Goal
-
-Help users move through a complete career journey:
-
-**Target Role → Skill Analysis → Skill Gaps → Learning Roadmap → Projects → Resume Evidence → Job Readiness**
-
-The main objective is to create a transparent AI system that does not simply give career advice, but provides **personalized, explainable, and actionable career guidance**.
-
-## Future Scope
-
-- Real-time job market analysis
-- Mock interview preparation
-- AI-based assessment generation
-- Adaptive roadmaps based on progress
-- Personalized internship and job recommendations
-
-### Contributors
-
-This project is being developed collaboratively by a team of **4 members**.
+- Career coaching with retrieval-augmented generation
+- Mock interviews and skill assessments
+- Adaptive learning plans based on assessment results
