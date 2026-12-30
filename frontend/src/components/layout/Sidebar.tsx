@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard, User, FileText, Compass, Target, Map, Briefcase, TrendingUp,
-  Bell, Settings, ChevronsLeft, ChevronsRight, Sparkles,
+  Bell, Settings, ChevronsLeft, ChevronsRight,
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import { useApp } from '../../context/AppContext';
@@ -34,9 +34,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
       )}
     >
       <div className={cn('flex items-center gap-2.5 px-5 py-6', collapsed && 'justify-center px-0')}>
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-600 text-white">
-          <Sparkles className="h-4.5 w-4.5" />
-        </div>
+        <i className="orbit-mark" aria-hidden="true"/>
         {!collapsed && <span className="font-display text-lg font-bold text-ink-light dark:text-ink-dark">CareerAI</span>}
       </div>
 
@@ -119,7 +117,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
         )}
 
         <button
-          onClick={onToggle}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={onToggle}
           className={cn(
             'mt-1 flex w-full items-center gap-3 rounded-xl px-3 py-2 text-xs font-medium text-muted-light dark:text-muted-dark hover:bg-canvas-light dark:hover:bg-white/5',
             collapsed && 'justify-center px-0'

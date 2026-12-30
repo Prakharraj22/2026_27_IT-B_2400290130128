@@ -1,8 +1,9 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
-export type ColorTheme = 'terracotta' | 'ocean' | 'forest' | 'plum' | 'slate';
+export type ColorTheme = 'orbit' | 'terracotta' | 'ocean' | 'forest' | 'plum' | 'slate';
 
 export const COLOR_THEMES: { id: ColorTheme; label: string; swatch: string }[] = [
+  { id: 'orbit', label: 'Orbit', swatch: '#587aff' },
   { id: 'terracotta', label: 'Terracotta', swatch: '#96421F' },
   { id: 'ocean', label: 'Ocean', swatch: '#2563EB' },
   { id: 'forest', label: 'Forest', swatch: '#3D6432' },
@@ -26,7 +27,7 @@ function isColorTheme(value: string | null): value is ColorTheme {
 export function ColorThemeProvider({ children }: { children: ReactNode }) {
   const [colorTheme, setColorTheme] = useState<ColorTheme>(() => {
     const stored = localStorage.getItem(STORAGE_KEY);
-    return isColorTheme(stored) ? stored : 'terracotta';
+    return isColorTheme(stored) ? stored : 'orbit';
   });
 
   useEffect(() => {

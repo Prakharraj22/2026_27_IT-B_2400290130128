@@ -5,7 +5,7 @@ export function StepPersonal({ data, update }: { data: OnboardingData; update: (
   return (
     <Card className="p-6">
       <h2 className="text-lg font-bold">Personal Information</h2>
-      <p className="mt-1 text-sm text-muted-light dark:text-muted-dark">Let\u2019s start with the basics.</p>
+      <p className="mt-1 text-sm text-muted-light dark:text-muted-dark">Let’s start with the basics.</p>
       <div className="mt-6 space-y-4">
         <Input label="Name" placeholder="Your full name" value={data.name} onChange={(e) => update({ name: e.target.value })} />
         <Input label="Location" placeholder="City, Country" value={data.location} onChange={(e) => update({ location: e.target.value })} />

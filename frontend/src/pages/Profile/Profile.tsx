@@ -22,6 +22,7 @@ const emptyCertForm = { name: '', issuer: '', year: String(new Date().getFullYea
 export function Profile() {
   const { user, login } = useApp();
   const { showToast } = useToast();
+  const [skillsBusy, setSkillsBusy] = useState(true);
   const [skills, setSkills] = useState<UserSkill[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [experience, setExperience] = useState<Experience[]>([]);
@@ -46,28 +47,42 @@ export function Profile() {
   const [savingCert, setSavingCert] = useState(false);
 
   useEffect(() => {
-    getSkills().then(setSkills);
+    getSkills().then(result => {
+      setSkills(result);
+      setSkillsBusy(false);
+    }).catch(() => showToast('Could not load skills. Reload to retry.', 'error'));
     getProjects().then(setProjects);
     getExperience().then(setExperience);
     getCertifications().then(setCertifications);
     getInterests().then(setInterests);
-  }, []);
+  }, [showToast]);
 
-  const removeSkill = (name: string) => {
-    setSkills((s) => s.filter((sk) => sk.name !== name));
-    showToast(`${name} removed for this session.`, 'info');
+  const saveSkills = async (next: UserSkill[]) => {
+    if (skillsBusy) return;
+    setSkillsBusy(true);
+    try {
+      const manualSkills = next.filter(skill => !skill.imported).map(({ name, proficiency }) => ({ name, proficiency }));
+      login(await updateProfile({ manualSkills }));
+      setSkills(next);
+      setNewSkillName('');
+      setAddSkillOpen(false);
+      showToast('Skills saved.', 'success');
+    } catch {
+      showToast('Could not save skills. Please retry.', 'error');
+    } finally {
+      setSkillsBusy(false);
+    }
   };
 
+  const removeSkill = (name: string) => saveSkills(skills.filter(skill => skill.name !== name));
   const addSkill = () => {
-    if (!newSkillName.trim()) return;
-    setSkills((s) => [...s, { name: newSkillName.trim(), proficiency: 'Beginner' }]);
-    setNewSkillName('');
-    setAddSkillOpen(false);
-    // Skills are owned by the Resume Module (the backend rejects writing
-    // them through the profile update endpoint), so this is session-only —
-    // it won't survive a refresh yet. Said plainly so it isn't mistaken for
-    // a real save.
-    showToast('Skill added for this session — persistent skill sync is coming soon.', 'info');
+    const name = newSkillName.trim();
+    if (!name) return;
+    if (skills.some(skill => skill.name.toLowerCase() === name.toLowerCase())) {
+      showToast('This skill is already listed.', 'info');
+      return;
+    }
+    void saveSkills([...skills, { name, proficiency: 'Beginner' }]);
   };
 
   const saveProject = async () => {
@@ -196,7 +211,7 @@ export function Profile() {
 
       {/* Personal Info */}
       <Card className="mb-6 p-6">
-        <div className="flex flex-wrap items-center gap-5">
+        <div className="orbit-personal flex flex-wrap items-center gap-5">
           <Avatar name={user.name} color={user.avatarColor} size={64} />
           <div className="flex-1">
             <h2 className="text-lg font-bold text-ink-light dark:text-ink-dark">{user.name}</h2>
@@ -228,11 +243,11 @@ export function Profile() {
       <Card className="mb-6 p-6">
         <div className="mb-4 flex items-center justify-between">
           <h3 className="text-sm font-semibold">Skills</h3>
-          <Button size="sm" variant="outline" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => setAddSkillOpen(true)}>Add Skill</Button>
+          <Button size="sm" variant="outline" icon={<Plus className="h-3.5 w-3.5" />} disabled={skillsBusy} onClick={() => setAddSkillOpen(true)}>Add Skill</Button>
         </div>
         <div className="space-y-2">
           {skills.map((s) => (
-            <SkillCard key={s.name} skill={s} onRemove={removeSkill} />
+            <SkillCard key={s.name} skill={s} onRemove={s.imported || skillsBusy ? undefined : removeSkill} />
           ))}
         </div>
       </Card>
@@ -351,7 +366,7 @@ export function Profile() {
       <Modal open={addSkillOpen} onClose={() => setAddSkillOpen(false)} title="Add a skill">
         <div className="space-y-4">
           <Input label="Skill name" placeholder="e.g. Kubernetes" value={newSkillName} onChange={(e) => setNewSkillName(e.target.value)} />
-          <Button fullWidth onClick={addSkill}>Add Skill</Button>
+          <Button fullWidth disabled={skillsBusy} onClick={addSkill}>Add Skill</Button>
         </div>
       </Modal>
 

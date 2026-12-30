@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsInt, IsOptional, IsString, Min, Max } from 'class-validator';
 
 export class MatchQueryDto {
@@ -25,7 +25,10 @@ export class MatchQueryDto {
 
   @ApiPropertyOptional({ description: 'Filter matches by remote flag' })
   @IsOptional()
-  @Type(() => Boolean)
+  @Transform(({ obj, key }) => {
+    const raw = obj[key];
+    return raw === 'false' ? false : raw === 'true' ? true : raw;
+  })
   @IsBoolean()
   remote?: boolean;
 

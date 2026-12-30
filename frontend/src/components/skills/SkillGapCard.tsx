@@ -10,7 +10,7 @@ export function SkillGapCard({ item }: { item: SkillGapItem }) {
 
   return (
     <>
-      <Card className="flex items-center justify-between gap-3 p-4">
+      <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
         <div className="flex items-center gap-3">
           <Badge variant={priorityVariant[item.priority]}>{item.priority} priority</Badge>
           <p className="text-sm font-medium text-ink-light dark:text-ink-dark">{item.name}</p>

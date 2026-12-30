@@ -5,32 +5,29 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        display: ['Sora', 'sans-serif'],
-        sans: ['Inter', 'sans-serif'],
+        display: ['Urbanist', 'sans-serif'],
+        sans: ['Urbanist', 'sans-serif'],
       },
       colors: {
-        // Warm stone neutrals instead of cold blue-gray slate — reads less
-        // like a generic "AI dashboard" and more like a considered, human
-        // product.
         canvas: {
-          light: '#FAFAF9',
-          dark: '#1C1917',
+          light: '#F3F6FF',
+          dark: '#040717',
         },
         surface: {
           light: '#FFFFFF',
-          dark: '#292524',
+          dark: '#10172E',
         },
         border: {
-          light: '#E7E5E4',
-          dark: '#44403C',
+          light: '#D6DEEE',
+          dark: '#2C3959',
         },
         ink: {
-          light: '#1C1917',
-          dark: '#FAFAF9',
+          light: '#040717',
+          dark: '#F3F6FF',
         },
         muted: {
-          light: '#78716C',
-          dark: '#A8A29E',
+          light: '#52617B',
+          dark: '#B4C1DD',
         },
         // `primary` and `ai` are driven by CSS custom properties (defined
         // per color-theme in index.css, switched via [data-color-theme] on

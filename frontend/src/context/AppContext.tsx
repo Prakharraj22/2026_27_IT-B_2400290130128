@@ -1,8 +1,9 @@
+import { resetNotificationState } from '../services/api/notificationApi';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { User, NotificationItem } from '../types';
 import { getProfile } from '../services/api/profileApi';
 import { getNotifications, markAsRead as apiMarkAsRead, markAllAsRead as apiMarkAllAsRead } from '../services/api/notificationApi';
-import { hasAuthTokens, setSessionExpiredHandler } from '../services/api/client';
+import { SESSION_KEY, hasAuthTokens, setSessionExpiredHandler } from '../services/api/client';
 import { logout as apiLogout } from '../services/api/authApi';
 
 interface AppContextValue {
@@ -22,6 +23,8 @@ const AppContext = createContext<AppContextValue | undefined>(undefined);
 export function AppProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => hasAuthTokens());
+  const [retry, setRetry] = useState(0);
+  const [failed, setFailed] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
   useEffect(() => {
@@ -32,7 +35,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated || user) return;
     // Guards against a rapid login -> logout (or login -> different login)
     // where this fetch resolves after the auth state has already moved on —
     // without this, a stale profile response could overwrite the current
@@ -43,13 +46,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (!ignore) setUser(u);
       })
       .catch(() => {
-        if (!ignore) logout();
+        if (!ignore) setFailed(true);
       });
-    refreshNotifications();
+
     return () => {
       ignore = true;
     };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, user, retry]);
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    getNotifications().then(items => { if (active) setNotifications(items); });
+    return () => { active = false; };
+  }, [user]);
+
+  useEffect(() => {
+    const sync = (event: StorageEvent) => {
+      if (event.key === null || event.key === SESSION_KEY) {
+        window.location.reload();
+      }
+    };
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
+  }, []);
 
   const refreshNotifications = () => {
     getNotifications().then(setNotifications);
@@ -62,6 +82,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   const logout = () => {
+    resetNotificationState();
+    setFailed(false);
+    setNotifications([]);
     setUser(null);
     setIsAuthenticated(false);
     apiLogout().catch(() => undefined);
@@ -74,6 +97,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const markAllAsRead = () => {
     apiMarkAllAsRead().then(setNotifications);
   };
+
+  if (isAuthenticated && !user) {
+    return <main className="p-8" role="status">
+      {failed ? <>Could not load your profile. <button onClick={() => {
+        setFailed(false);
+        setRetry(n => n + 1);
+      }}>Retry</button> <button onClick={logout}>Sign out</button></> : 'Loading profile...'}
+    </main>;
+  }
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 

@@ -1,26 +1,15 @@
-import { useEffect, useState } from 'react';
 import { Check } from 'lucide-react';
 import { Topbar } from '../../components/layout/Topbar';
 import { Card, Select, Badge, Skeleton } from '../../components/ui';
 import { SkillGapCard } from '../../components/skills/SkillGapCard';
-import { getSkillGap } from '../../services/api/careerApi';
-import { getSkills } from '../../services/api/profileApi';
+import { Link } from 'react-router-dom';
+import { useCareerPlan } from '../useCareerPlan';
 import { careers } from '../../data/careers';
-import type { SkillGapItem, UserSkill } from '../../types';
 
 export function SkillGap() {
-  const [target, setTarget] = useState(careers[0].id);
-  const [gap, setGap] = useState<SkillGapItem[] | null>(null);
-  const [skills, setSkills] = useState<UserSkill[]>([]);
-
-  useEffect(() => {
-    setGap(null);
-    getSkillGap(target).then(setGap);
-  }, [target]);
-
-  useEffect(() => {
-    getSkills().then(setSkills);
-  }, []);
+  const { plan, target, setTarget, failed } = useCareerPlan();
+  const gap = plan?.gaps;
+  const skills = plan?.careers.find(c => c.id === target)?.matchingSkills ?? [];
 
   const grouped = {
     High: gap?.filter((g) => g.priority === 'High') ?? [],
@@ -38,8 +27,10 @@ export function SkillGap() {
       <Card className="mb-6 p-4">
         <div className="max-w-xs">
           <Select label="Target career" value={target} onChange={(e) => setTarget(e.target.value)}>
+            {!target && <option value="">Loading...</option>}
             {careers.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
           </Select>
+          {plan && <Link className="mt-3 inline-block text-sm font-medium text-primary-600 dark:text-primary-300" to={'/roadmap?target=' + target}>View learning roadmap →</Link>}
         </div>
       </Card>
 
@@ -47,19 +38,19 @@ export function SkillGap() {
         <Card className="p-5">
           <h3 className="mb-3 text-sm font-semibold">Skills You Have</h3>
           <div className="flex flex-wrap gap-1.5">
-            {skills.map((s) => <Badge key={s.name} variant="success"><Check className="h-3 w-3" /> {s.name}</Badge>)}
+            {skills.map((s) => <Badge key={s} variant="success"><Check className="h-3 w-3" /> {s}</Badge>)}
           </div>
         </Card>
         <Card className="p-5">
           <h3 className="mb-3 text-sm font-semibold">Skills You Need</h3>
           <div className="flex flex-wrap gap-1.5">
-            {gap ? gap.map((g) => <Badge key={g.name} variant="neutral">{g.name}</Badge>) : <Skeleton className="h-6 w-40" />}
+            {failed ? null : gap ? gap.map((g) => <Badge key={g.name} variant="neutral">{g.name}</Badge>) : <Skeleton className="h-6 w-40" />}
           </div>
         </Card>
       </div>
 
       <h2 className="mb-4 text-base font-semibold">Skill Priority</h2>
-      {!gap ? (
+      {failed ? <p role="alert">Unable to load this path. Choose another career or refresh.</p> : gap?.length === 0 ? <p>Your profile covers every core skill for this path.</p> : !gap ? (
         <div className="space-y-3">
           {[1, 2, 3].map((i) => <Skeleton key={i} className="h-14 w-full" />)}
         </div>

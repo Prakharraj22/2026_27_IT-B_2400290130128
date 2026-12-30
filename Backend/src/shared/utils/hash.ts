@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from 'crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 
 /**
  * SHA-256 hash for refresh tokens.
@@ -28,6 +28,5 @@ export function safeCompareTokens(a: string, b: string): boolean {
  * Generate a cryptographically secure random token.
  */
 export function generateSecureToken(bytes = 48): string {
-  const { randomBytes } = require('crypto');
   return randomBytes(bytes).toString('hex');
 }

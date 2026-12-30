@@ -10,7 +10,6 @@ import { hashToken } from '../../src/shared/utils/hash';
 describe('AuthService (Unit Tests)', () => {
   let service: AuthService;
   let repository: jest.Mocked<AuthRepository>;
-  let jwtService: jest.Mocked<JwtService>;
 
   beforeEach(async () => {
     const mockRepo = {
@@ -50,7 +49,6 @@ describe('AuthService (Unit Tests)', () => {
 
     service = module.get<AuthService>(AuthService);
     repository = module.get(AuthRepository);
-    jwtService = module.get(JwtService);
   });
 
   describe('register', () => {

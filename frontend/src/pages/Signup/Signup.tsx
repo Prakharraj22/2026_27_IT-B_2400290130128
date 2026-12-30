@@ -1,6 +1,7 @@
+import { AccountLayout } from '../../components/layout/AccountLayout';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Sparkles, UserPlus } from 'lucide-react';
+import { UserPlus } from 'lucide-react';
 import { Button, Input } from '../../components/ui';
 import { useToast } from '../../components/ui/Toast';
 import { useApp } from '../../context/AppContext';
@@ -42,24 +43,15 @@ export function Signup() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-canvas-light dark:bg-canvas-dark px-4 py-10">
-      <div className="w-full max-w-sm">
-        <Link to="/" className="mb-8 flex items-center justify-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-600 text-white">
-            <Sparkles className="h-4.5 w-4.5" />
-          </div>
-          <span className="font-display text-lg font-bold">CareerAI</span>
-        </Link>
-
-        <div className="rounded-2xl border border-border-light dark:border-border-dark bg-surface-light dark:bg-surface-dark p-7 shadow-card dark:shadow-card-dark">
+    <AccountLayout caption="Get started">
           <h1 className="text-xl font-bold">Create your account</h1>
-          <p className="mt-1 text-sm text-muted-light dark:text-muted-dark">Start with a profile the AI can actually work with.</p>
+          <p className="mt-1 text-sm text-muted-light dark:text-muted-dark">Save your skills, track your progress and find matching roles.</p>
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-            <Input label="Full Name" placeholder="Rahul Mehta" value={form.name} onChange={(e) => update('name', e.target.value)} error={errors.name} />
-            <Input label="Email" type="email" placeholder="you@example.com" value={form.email} onChange={(e) => update('email', e.target.value)} error={errors.email} />
-            <Input label="Password" type="password" placeholder="At least 8 characters" value={form.password} onChange={(e) => update('password', e.target.value)} error={errors.password} />
-            <Input label="Confirm Password" type="password" placeholder="Re-enter your password" value={form.confirmPassword} onChange={(e) => update('confirmPassword', e.target.value)} error={errors.confirmPassword} />
+            <Input label="Full Name" autoComplete="name" placeholder="Rahul Mehta" value={form.name} onChange={(e) => update('name', e.target.value)} error={errors.name} />
+            <Input label="Email" type="email" autoComplete="email" placeholder="you@example.com" value={form.email} onChange={(e) => update('email', e.target.value)} error={errors.email} />
+            <Input label="Password" type="password" autoComplete="new-password" placeholder="At least 8 characters" value={form.password} onChange={(e) => update('password', e.target.value)} error={errors.password} />
+            <Input label="Confirm Password" type="password" autoComplete="new-password" placeholder="Re-enter your password" value={form.confirmPassword} onChange={(e) => update('confirmPassword', e.target.value)} error={errors.confirmPassword} />
             <Button type="submit" fullWidth loading={loading} icon={<UserPlus className="h-4 w-4" />}>
               Create Account
             </Button>
@@ -71,8 +63,6 @@ export function Signup() {
               Log in
             </Link>
           </p>
-        </div>
-      </div>
-    </div>
+    </AccountLayout>
   );
 }

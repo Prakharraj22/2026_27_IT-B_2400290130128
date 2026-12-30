@@ -6,6 +6,17 @@ import { UpdateProfileDto } from './dto/update-profile.dto';
 import { EVENTS, UserProfileUpdatedEvent } from '../shared/events/event-bus.interface';
 import { ProfileSkillsUpdater } from '../shared/interfaces/profile-skills-update.interface';
 
+// Manual skills belong to the user. Resume imports remain independently managed.
+function combinedSkills(profile: { skills: unknown; preferences: unknown }): string[] {
+  const names = new Map<string, string>();
+  const manual = (profile.preferences as Record<string, unknown> | null)?.manualSkills;
+  const imported = Array.isArray(profile.skills) ? profile.skills : [];
+  for (const name of [...imported, ...(Array.isArray(manual) ? manual.map(s => s?.name) : [])]) {
+    if (typeof name === 'string' && name.trim()) names.set(name.trim().toLowerCase(), name.trim());
+  }
+  return [...names.values()];
+}
+
 @Injectable()
 export class ProfilesService implements ProfileSkillsUpdater {
   constructor(
@@ -28,7 +39,7 @@ export class ProfilesService implements ProfileSkillsUpdater {
       headline: profile.headline,
       location: profile.location,
       yearsExperience: profile.yearsExperience,
-      skills: (profile.skills as string[]) || [],
+      skills: combinedSkills(profile),
       projects: (profile.projects as any[]) || [],
       experience: (profile.experience as any[]) || [],
       certifications: (profile.certifications as any[]) || [],
@@ -49,7 +60,7 @@ export class ProfilesService implements ProfileSkillsUpdater {
       headline: profile.headline,
       location: profile.location,
       yearsExperience: profile.yearsExperience,
-      skills: (profile.skills as string[]) || [],
+      skills: combinedSkills(profile),
     };
   }
 
@@ -67,6 +78,21 @@ export class ProfilesService implements ProfileSkillsUpdater {
       throw new NotFoundException({ code: 'PROFILE_NOT_FOUND', message: 'Profile not found' });
     }
 
+    const preferences = dto.preferences;
+    if (preferences) {
+      const manual = preferences.manualSkills;
+      if (manual !== undefined && (!Array.isArray(manual) || manual.length > 200 ||
+        manual.some(s => typeof s?.name !== 'string' || !s.name.trim() || s.name.length > 100 ||
+          !['Beginner', 'Intermediate', 'Advanced'].includes(s.proficiency)))) {
+        throw new BadRequestException('Invalid manual skills');
+      }
+      for (const key of ['interests', 'savedJobIds']) {
+        const values = preferences[key];
+        if (values !== undefined && (!Array.isArray(values) || values.some(v => typeof v !== 'string'))) {
+          throw new BadRequestException('Invalid ' + key);
+        }
+      }
+    }
     const updatedProfile = await this.profilesRepository.updateProfile(userId, dto);
 
     const updatedFields = Object.keys(dto).filter((k) => dto[k] !== undefined);
@@ -81,12 +107,13 @@ export class ProfilesService implements ProfileSkillsUpdater {
 
     return {
       id: updatedProfile.id,
+      email: (await this.authRepository.findUserById(userId))?.email,
       userId: updatedProfile.userId,
       fullName: updatedProfile.fullName,
       headline: updatedProfile.headline,
       location: updatedProfile.location,
       yearsExperience: updatedProfile.yearsExperience,
-      skills: (updatedProfile.skills as string[]) || [],
+      skills: combinedSkills(updatedProfile),
       projects: (updatedProfile.projects as any[]) || [],
       experience: (updatedProfile.experience as any[]) || [],
       certifications: (updatedProfile.certifications as any[]) || [],

@@ -1,3 +1,4 @@
+import { CareersController } from './careers.controller';
 import { Module } from '@nestjs/common';
 import { MatchingService } from './matching.service';
 import { MatchingController } from './matching.controller';
@@ -8,7 +9,7 @@ import { ProfilesModule } from '../profiles/profiles.module';
 @Module({
   imports: [ProfilesModule],
   providers: [MatchingService, JobsRepository, MatchCacheRepository],
-  controllers: [MatchingController],
+  controllers: [MatchingController, CareersController],
   exports: [MatchingService, JobsRepository, MatchCacheRepository],
 })
 export class MatchingModule {}

@@ -51,7 +51,7 @@ export function ResumeUploader({ onFileSelected }: ResumeUploaderProps) {
       <p className="text-sm text-muted-light dark:text-muted-dark">
         or <span className="font-medium text-primary-600 dark:text-primary-300">browse files</span>
       </p>
-      <p className="mt-3 text-xs text-muted-light dark:text-muted-dark">Supported format: PDF</p>
+      <p className="mt-3 text-xs text-muted-light dark:text-muted-dark">Text PDF, up to 5 MB and 10 pages. Detected skills replace previous imports. Manual skills are preserved.</p>
     </div>
   );
 }

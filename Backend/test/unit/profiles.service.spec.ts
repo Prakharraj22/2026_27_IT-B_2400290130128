@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 import { ProfilesService } from '../../src/profiles/profiles.service';
 import { ProfilesRepository } from '../../src/profiles/profiles.repository';
 import { AuthRepository } from '../../src/auth/auth.repository';
@@ -43,6 +43,29 @@ describe('ProfilesService (Unit Tests)', () => {
     profilesRepo = module.get(ProfilesRepository);
     authRepo = module.get(AuthRepository);
     eventEmitter = module.get(EventEmitter2);
+  });
+
+  it('combines manual and imported skills without counting duplicates', async () => {
+    const preferences = { manualSkills: [
+      { name: 'react', proficiency: 'Advanced' },
+      { name: 'Java', proficiency: 'Beginner' },
+    ] };
+    const profile = { userId: 'u', skills: ['React', 'SQL'], preferences } as any;
+    profilesRepo.findByUserId.mockResolvedValue(profile);
+    profilesRepo.updateProfile.mockResolvedValue(profile);
+    authRepo.findUserById.mockResolvedValue({ email: 'u@example.org' } as any);
+    const result = await service.updateProfile('u', { preferences }, {});
+    expect(result.skills).toEqual(['react', 'SQL', 'Java']);
+    expect(result.email).toBe('u@example.org');
+    expect((await service.getMyProfile('u')).skills).toEqual(result.skills);
+    expect(profile.skills).toEqual(['React', 'SQL']);
+  });
+
+  it('rejects invalid manual proficiency before saving', async () => {
+    profilesRepo.findByUserId.mockResolvedValue({ userId: 'u' } as any);
+    const preferences = { manualSkills: [{ name: 'SQL', proficiency: 'invalid' }] };
+    await expect(service.updateProfile('u', { preferences }, {})).rejects.toThrow(BadRequestException);
+    expect(profilesRepo.updateProfile).not.toHaveBeenCalled();
   });
 
   describe('updateProfile', () => {
@@ -146,5 +169,32 @@ describe('ProfilesService (Unit Tests)', () => {
       expect((publicProfile as any).email).toBeUndefined();
       expect((publicProfile as any).preferences).toBeUndefined();
     });
+  });
+});
+
+describe('Profile preference persistence', () => {
+  it('toggles bookmarks for the owner without replacing skills or other preferences', async () => {
+    const manualSkills = [{ name: 'SQL', proficiency: 'Advanced' }];
+    const rows: Record<string, any> = {
+      alice: { preferences: { manualSkills, education: 'BSc' } },
+      bob: { preferences: {} },
+    };
+    const tx = {
+      $queryRaw: jest.fn(),
+      profile: {
+        findUniqueOrThrow: jest.fn(({ where }) => rows[where.userId]),
+        update: jest.fn(({ where, data }) => Object.assign(rows[where.userId], data)),
+      },
+    };
+    const repo = new ProfilesRepository({ $transaction: (run: (transaction: typeof tx) => unknown) => run(tx) } as any);
+    await repo.updateProfile('alice', { toggleSavedJobId: 'job-1' });
+    await repo.updateProfile('alice', { preferences: { interests: ['Data'] } });
+    expect(rows.alice.preferences).toEqual({
+      manualSkills, education: 'BSc', interests: ['Data'], savedJobIds: ['job-1'],
+    });
+    expect(rows.bob.preferences).toEqual({});
+    await repo.updateProfile('alice', { toggleSavedJobId: 'job-1' });
+    expect(rows.alice.preferences.savedJobIds).toEqual([]);
+    expect(rows.alice).not.toHaveProperty('toggleSavedJobId');
   });
 });

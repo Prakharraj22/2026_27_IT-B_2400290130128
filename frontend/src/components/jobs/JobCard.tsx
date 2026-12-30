@@ -33,9 +33,9 @@ export function JobCard({ job, onToggleSave }: JobCardProps) {
             <Badge variant="neutral">{job.type}</Badge>
           </div>
         </div>
-        <div className="text-right">
+        <div className="shrink-0 whitespace-nowrap text-right">
           <p className={cn('text-xl font-bold tabular font-display', compatColor(job.compatibility))}>{job.compatibility}%</p>
-          <p className="text-[10px] text-muted-light dark:text-muted-dark">match</p>
+          <p className="text-xs text-muted-light dark:text-muted-dark">match</p>
         </div>
       </div>
 

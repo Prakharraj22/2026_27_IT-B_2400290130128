@@ -1,10 +1,9 @@
+import { AdzunaMarket, LiveMarketController } from './adzuna';
 import { Module } from '@nestjs/common';
 import { MarketIntelService } from './market-intel.service';
 import { MarketIntelController } from './market-intel.controller';
 import { IngestionService } from './ingestion/ingestion.service';
-import { IngestionScheduler } from './ingestion/ingestion.scheduler';
 import { AggregationService } from './aggregation/aggregation.service';
-import { AggregationScheduler } from './aggregation/aggregation.scheduler';
 import { MockJobFetcher } from './ingestion/mock-job-fetcher';
 import { RawPostingsRepository } from './repositories/raw-postings.repository';
 import { SkillTrendsRepository } from './repositories/skill-trends.repository';
@@ -15,11 +14,10 @@ import { JOB_FETCHER } from './ingestion/job-fetcher.interface';
 @Module({
   imports: [MatchingModule],
   providers: [
+    AdzunaMarket,
     MarketIntelService,
     IngestionService,
-    IngestionScheduler,
     AggregationService,
-    AggregationScheduler,
     RawPostingsRepository,
     SkillTrendsRepository,
     SalaryBenchmarksRepository,
@@ -29,13 +27,11 @@ import { JOB_FETCHER } from './ingestion/job-fetcher.interface';
       useExisting: MockJobFetcher,
     },
   ],
-  controllers: [MarketIntelController],
+  controllers: [MarketIntelController, LiveMarketController],
   exports: [
     MarketIntelService,
     IngestionService,
-    IngestionScheduler,
     AggregationService,
-    AggregationScheduler,
     RawPostingsRepository,
     SkillTrendsRepository,
     SalaryBenchmarksRepository,

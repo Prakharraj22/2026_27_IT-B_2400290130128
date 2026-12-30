@@ -16,6 +16,7 @@ export type Proficiency = 'Beginner' | 'Intermediate' | 'Advanced';
 export interface UserSkill {
   name: string;
   proficiency: Proficiency;
+  imported?: boolean;
 }
 
 export interface Project {
@@ -91,6 +92,10 @@ export interface Job {
   matchingSkills: string[];
   missingSkills: string[];
   compatibility: number;
+  matchExplanation?: string;
+  semanticScore?: number;
+  skillContribution?: number;
+  matchUnavailable?: boolean;
   description: string;
   requirements: string[];
   responsibilities: string[];

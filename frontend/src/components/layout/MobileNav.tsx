@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Menu, X, LayoutDashboard, User, FileText, Compass, Target, Map, Briefcase,
-  TrendingUp, Bell, Settings, Sparkles, Sun, Moon, Monitor,
+  TrendingUp, Bell, Settings,  Sun, Moon, Monitor,
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import { useApp } from '../../context/AppContext';
@@ -31,6 +31,33 @@ const themeOptions = [
 
 export function MobileNav() {
   const [open, setOpen] = useState(false);
+  const drawer = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.activeElement as HTMLElement;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    drawer.current?.querySelector('button')?.focus();
+    function handleKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') setOpen(false);
+      if (event.key !== 'Tab' || !drawer.current) return;
+      const items = drawer.current.querySelectorAll<HTMLElement>('button,a[href]');
+      const first = items[0], last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('keydown', handleKey);
+      document.body.style.overflow = overflow;
+      previous?.focus({preventScroll:true});
+    };
+  }, [open]);
   const { unreadCount } = useApp();
   const { theme, setTheme } = useTheme();
   const { colorTheme, setColorTheme } = useColorTheme();
@@ -39,14 +66,12 @@ export function MobileNav() {
     <>
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border-light dark:border-border-dark bg-surface-light/90 dark:bg-surface-dark/90 backdrop-blur px-4 py-3 lg:hidden">
         <div className="flex items-center gap-2">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary-600 text-white">
-            <Sparkles className="h-4 w-4" />
-          </div>
+          <i className="orbit-mark" aria-hidden="true"/>
           <span className="font-display text-base font-bold">CareerAI</span>
         </div>
         <button
           onClick={() => setOpen(true)}
-          aria-label="Open menu"
+          aria-label="Open menu" aria-expanded={open} aria-haspopup="dialog"
           className="relative rounded-lg p-2 text-ink-light dark:text-ink-dark hover:bg-canvas-light dark:hover:bg-white/5"
         >
           <Menu className="h-5 w-5" />
@@ -65,7 +90,7 @@ export function MobileNav() {
               onClick={() => setOpen(false)}
             />
             <motion.div
-              initial={{ x: '100%' }}
+              ref={drawer} role="dialog" aria-modal="true" aria-label="Navigation" initial={{ x: '100%' }}
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'tween', duration: 0.2 }}
@@ -131,7 +156,7 @@ export function MobileNav() {
                       aria-label={t.label}
                       aria-pressed={colorTheme === t.id}
                       title={t.label}
-                      className="h-7 w-7 shrink-0 rounded-full border-2 border-surface-light dark:border-surface-dark"
+                      className="h-11 w-11 shrink-0 rounded-full border-2 border-surface-light dark:border-surface-dark"
                       style={{ backgroundColor: t.swatch, boxShadow: colorTheme === t.id ? `0 0 0 2px ${t.swatch}` : 'none' }}
                     />
                   ))}

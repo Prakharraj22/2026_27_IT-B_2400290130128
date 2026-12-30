@@ -22,17 +22,20 @@ export function JobDetails() {
   const load = () => {
     if (!id) return;
     setJob(undefined);
-    getJobDetails(id).then((j) => setJob(j ?? null));
+    getJobDetails(id).then((j) => setJob(j ?? null)).catch(() => setJob(null));
   };
 
   useEffect(load, [id]);
 
   const handleSave = async () => {
     if (!id) return;
-    const updated = await toggleSaveJob(id);
-    const updatedJob = updated.find((j) => j.id === id) ?? null;
-    setJob(updatedJob);
-    showToast(updatedJob?.saved ? 'Job saved.' : 'Removed from saved jobs.', 'success');
+    try {
+      const saved = await toggleSaveJob(id);
+      setJob(current => current?.id === id ? { ...current, saved } : current);
+      showToast(saved ? 'Job saved.' : 'Removed from saved jobs.', 'success');
+    } catch {
+      showToast('Could not update saved jobs.', 'error');
+    }
   };
 
   if (job === undefined) {
@@ -46,7 +49,7 @@ export function JobDetails() {
   }
 
   if (job === null) {
-    return <ErrorState message="Job not found." onRetry={load} />;
+    return <ErrorState message="Could not load this job." onRetry={load} />;
   }
 
   return (
@@ -67,10 +70,21 @@ export function JobDetails() {
           </div>
         </div>
         <div className="text-right">
-          <p className={cn('text-3xl font-bold tabular font-display', compatColor(job.compatibility))}>{job.compatibility}%</p>
+          <p className={cn('text-3xl font-bold tabular font-display', compatColor(job.compatibility))}>{job.matchUnavailable ? 'N/A' : job.compatibility + '%'}</p>
           <p className="text-xs text-muted-light dark:text-muted-dark">Your Match</p>
         </div>
       </div>
+
+      <Card className="mb-5 p-5">
+        <h2 className="font-semibold">Why this match?</h2>
+        <p className="mt-1 text-sm">{job.matchExplanation ?? 'Match details are temporarily unavailable.'}</p>
+        {!job.matchUnavailable && (
+          <p className="mt-2 text-sm">
+            Profile and role similarity contributes {((job.semanticScore ?? 0) * 80).toFixed(1)} of 80 points.
+            Required skills contribute {((job.skillContribution ?? 0) * 100).toFixed(1)} of 20 points.
+          </p>
+        )}
+      </Card>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
@@ -136,7 +150,7 @@ export function JobDetails() {
           </Card>
           <Card className="p-5">
             <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold"><Building2 className="h-4 w-4" /> Company Information</h2>
-            <p className="text-sm leading-relaxed text-muted-light dark:text-muted-dark">{job.companyInfo}</p>
+            <p className="text-sm leading-relaxed text-muted-light dark:text-muted-dark">{job.companyInfo || job.company}</p>
           </Card>
         </div>
       </div>

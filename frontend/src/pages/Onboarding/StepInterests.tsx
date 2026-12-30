@@ -17,7 +17,7 @@ export function StepInterests({ data, update }: { data: OnboardingData; update: 
   return (
     <Card className="p-6">
       <h2 className="text-lg font-bold">Your Interests</h2>
-      <p className="mt-1 text-sm text-muted-light dark:text-muted-dark">Pick the areas you\u2019d like to explore or grow in.</p>
+      <p className="mt-1 text-sm text-muted-light dark:text-muted-dark">Pick the areas you’d like to explore or grow in.</p>
       <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
         {interestOptions.map((interest) => {
           const active = data.interests.includes(interest);

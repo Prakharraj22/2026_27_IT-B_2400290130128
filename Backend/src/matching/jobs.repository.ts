@@ -4,6 +4,7 @@ import { Job } from '@prisma/client';
 import { paginate, getPaginationParams } from '../shared/utils/pagination';
 
 export interface JobFilters {
+  id?: string;
   search?: string;
   location?: string;
   remote?: boolean;
@@ -91,7 +92,7 @@ export class JobsRepository {
   async updateEmbedding(jobId: string, embedding: number[]): Promise<void> {
     const vectorStr = `[${embedding.join(',')}]`;
     await this.prisma.$executeRawUnsafe(
-      `UPDATE matching.jobs SET embedding = $1::vector, updated_at = NOW() WHERE id = $2::uuid`,
+      `UPDATE matching.jobs SET embedding = $1::public.vector, updated_at = NOW() WHERE id = $2::uuid`,
       vectorStr,
       jobId,
     );
@@ -124,30 +125,34 @@ export class JobsRepository {
       paramIdx++;
     }
 
+    if (filters.salaryMax !== undefined) {
+      conditions.push(`(j.salary_min IS NULL OR j.salary_min <= $${paramIdx++})`);
+      params.push(filters.salaryMax);
+    }
+    if (filters.id) {
+      conditions.push(`j.id = $${paramIdx++}::uuid`);
+      params.push(filters.id);
+    }
     const whereClause = `WHERE ${conditions.join(' AND ')}`;
-    params.push(Math.max(limit, 10));
+    params.push(limit);
 
-    try {
-      const results = await this.prisma.$queryRawUnsafe<Array<{ id: string; distance: number }>>(
-        `SELECT j.id, (j.embedding <=> $1::vector) as distance
+    const results = await this.prisma.$queryRawUnsafe<Array<{ id: string; distance: number }>>(
+        `SELECT j.id, (j.embedding OPERATOR(public.<=>) $1::public.vector) as distance
          FROM matching.jobs j
          ${whereClause}
-         ORDER BY j.embedding <=> $1::vector ASC
+         ORDER BY j.embedding OPERATOR(public.<=>) $1::public.vector ASC, j.id ASC
          LIMIT $${paramIdx}`,
         ...params,
       );
 
       return results.map((r) => ({
         id: r.id,
-        score: Math.max(0, 1 - (r.distance ?? 1)),
+        score: Math.min(1, Math.max(0, 1 - (r.distance ?? 1))),
       }));
-    } catch {
-      // Fallback if pgvector table is empty or vector extension not yet enabled in dev/test
-      const fallbackJobs = await this.prisma.job.findMany({
-        take: limit,
-        orderBy: { createdAt: 'desc' },
-      });
-      return fallbackJobs.map((j) => ({ id: j.id, score: 0.5 }));
-    }
+  }
+
+  async findByIds(ids: string[]) {
+    const rows = await this.prisma.job.findMany({ where: { id: { in: ids } } });
+    return new Map(rows.map(job => [job.id, job]));
   }
 }

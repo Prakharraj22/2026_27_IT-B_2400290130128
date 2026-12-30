@@ -1,3 +1,5 @@
+import { useApp } from '../../context/AppContext';
+import { getProfile } from '../../services/api/profileApi';
 import { useState } from 'react';
 import { RefreshCw, TrendingUp, AlertTriangle, Lightbulb, FileText } from 'lucide-react';
 import { Topbar } from '../../components/layout/Topbar';
@@ -7,36 +9,32 @@ import { uploadResume } from '../../services/api/resumeApi';
 import { useToast } from '../../components/ui/Toast';
 import type { ResumeAnalysis } from '../../types';
 
-type Phase = 'idle' | 'uploading' | 'processing' | 'extracting' | 'analyzing' | 'complete';
-
-const phaseSteps: { key: Phase; label: string }[] = [
-  { key: 'uploading', label: 'Uploading' },
-  { key: 'processing', label: 'Processing' },
-  { key: 'extracting', label: 'Extracting information' },
-  { key: 'analyzing', label: 'Analyzing' },
-];
+type Phase = 'idle' | 'uploading' | 'complete';
 
 export function Resume() {
   const [phase, setPhase] = useState<Phase>('idle');
   const [analysis, setAnalysis] = useState<ResumeAnalysis | null>(null);
   const { showToast } = useToast();
 
+  const { login } = useApp();
   const runAnalysis = async (file: File) => {
     setPhase('uploading');
-    setTimeout(() => setPhase('processing'), 500);
-    setTimeout(() => setPhase('extracting'), 1000);
-    setTimeout(() => setPhase('analyzing'), 1500);
-    const result = await uploadResume(file);
-    setAnalysis(result);
-    setPhase('complete');
-    showToast('Resume analyzed successfully.', 'success');
+    try {
+      const result = await uploadResume(file);
+      setAnalysis(result);
+      setPhase('complete');
+      if (result.skillsDetected.length) {
+        getProfile().then(login).catch(() => showToast('Skills saved. Reload to refresh your profile.', 'info'));
+      } else showToast('No catalog skills found. Previous skills were preserved.', 'info');
+    } catch (error) {
+      setPhase('idle');
+      showToast(error instanceof Error ? error.message : 'Upload failed. Please retry.', 'error');
+    }
   };
-
-  const currentStepIndex = phaseSteps.findIndex((s) => s.key === phase);
 
   return (
     <div>
-      <Topbar title="Resume Intelligence" subtitle="Upload your resume and let AI extract the details." />
+      <Topbar title="Resume Intelligence" subtitle="Upload your resume and identify skills and sections." />
       <h1 className="mb-6 text-xl font-bold lg:hidden">Resume Intelligence</h1>
 
       {phase === 'idle' && (
@@ -49,17 +47,7 @@ export function Resume() {
         <Card className="p-10">
           <div className="mx-auto max-w-sm text-center">
             <div className="mx-auto mb-5 h-10 w-10 animate-spin rounded-full border-2 border-primary-200 border-t-primary-600" />
-            <div className="space-y-2">
-              {phaseSteps.map((s, i) => (
-                <div key={s.key} className="flex items-center justify-between text-sm">
-                  <span className={i <= currentStepIndex ? 'text-ink-light dark:text-ink-dark font-medium' : 'text-muted-light dark:text-muted-dark'}>
-                    {s.label}
-                  </span>
-                  {i < currentStepIndex && <Badge variant="success">Done</Badge>}
-                  {i === currentStepIndex && <Badge variant="primary">In progress</Badge>}
-                </div>
-              ))}
-            </div>
+            <p role="status">Reading your PDF and identifying skills...</p>
           </div>
         </Card>
       )}
@@ -126,7 +114,7 @@ export function Resume() {
           </div>
 
           <div>
-            <h2 className="mb-4 text-base font-semibold">AI Resume Insights</h2>
+            <h2 className="mb-4 text-base font-semibold">Resume Insights</h2>
             <div className="grid gap-4 lg:grid-cols-3">
               <Card accent="success" className="p-5">
                 <div className="mb-3 flex items-center gap-2 text-success-600 dark:text-success-500">

@@ -1,6 +1,6 @@
 import { Injectable, ExecutionContext } from '@nestjs/common';
 import { ThrottlerGuard, ThrottlerException } from '@nestjs/throttler';
-import { Request, Response } from 'express';
+import { Response } from 'express';
 
 @Injectable()
 export class AppThrottlerGuard extends ThrottlerGuard {

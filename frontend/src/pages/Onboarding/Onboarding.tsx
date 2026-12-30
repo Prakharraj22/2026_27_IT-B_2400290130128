@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useApp } from '../../context/AppContext';
+import { useState, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, ArrowLeft, ArrowRight, Check } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { Button } from '../../components/ui';
 import { useToast } from '../../components/ui/Toast';
 import { StepPersonal } from './StepPersonal';
@@ -32,6 +33,7 @@ export function Onboarding() {
     skills: [], interests: [], careerGoal: '',
   });
   const navigate = useNavigate();
+  useEffect(() => { window.scrollTo({top: 0, behavior: 'instant'}); }, [step]);
   const { showToast } = useToast();
 
   const update = (updates: Partial<OnboardingData>) => setData((d) => ({ ...d, ...updates }));
@@ -41,13 +43,15 @@ export function Onboarding() {
 
   const experienceLevels = ['Student', 'Fresher', '1-3 years', '3-5 years', '5+ years'] as const;
 
-  // Persists everything collected in the wizard except `skills` — the
-  // backend explicitly rejects writing skills through this endpoint because
-  // that field is owned by the (not-yet-built) Resume Module. Best-effort:
-  // a save failure shouldn't trap the user mid-onboarding.
+  const { login } = useApp();
+  const [saving, setSaving] = useState(false);
   const finishOnboarding = async () => {
+    if (saving) return;
+    setSaving(true);
     try {
-      await updateProfile({
+      const saved = await updateProfile({
+        manualSkills: data.skills.length ? data.skills : undefined,
+        interests: data.interests.length ? data.interests : undefined,
         name: data.name || undefined,
         location: data.location || undefined,
         education: data.education || undefined,
@@ -57,49 +61,29 @@ export function Onboarding() {
           : undefined,
         targetCareer: data.careerGoal || undefined,
       });
+      login(saved);
+      navigate('/dashboard', { replace: true });
     } catch {
-      showToast('Some profile details could not be saved — you can edit them later.', 'error');
+      showToast('Could not save your profile. Your entries are still here. Please retry.', 'error');
+      setSaving(false);
     }
-    navigate('/dashboard');
   };
 
   return (
-    <div className="min-h-screen bg-canvas-light dark:bg-canvas-dark">
-      <header className="border-b border-border-light dark:border-border-dark px-5 py-4">
-        <div className="mx-auto flex max-w-2xl items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-600 text-white">
-            <Sparkles className="h-4.5 w-4.5" />
-          </div>
-          <span className="font-display text-lg font-bold">CareerAI</span>
+    <main className="orbit-setup">
+      <aside>
+        <Link to="/" className="orbit-brand"><i className="orbit-mark"/>CareerAI</Link>
+        <div>
+          <p className="orbit-kicker">Profile setup</p>
+          <h1>Build your path</h1>
+          <ol aria-label="Setup progress">{stepLabels.map((label,i) =>
+            <li key={label} aria-current={i === step ? 'step' : undefined} data-done={i < step}>
+              <span>{i < step ? <Check size={17}/> : i+1}</span><b>{label}</b>
+            </li>)}</ol>
         </div>
-      </header>
-
-      <div className="mx-auto max-w-2xl px-5 py-10">
-        {/* Stepper */}
-        <div className="mb-10 flex items-center">
-          {stepLabels.map((label, i) => (
-            <div key={label} className="flex flex-1 items-center last:flex-none">
-              <div className="flex flex-col items-center gap-1.5">
-                <div
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition-colors ${
-                    i < step
-                      ? 'bg-success-500 text-white'
-                      : i === step
-                      ? 'bg-primary-600 text-white'
-                      : 'bg-canvas-light dark:bg-white/5 text-muted-light dark:text-muted-dark border border-border-light dark:border-border-dark'
-                  }`}
-                >
-                  {i < step ? <Check className="h-4 w-4" /> : i + 1}
-                </div>
-                <span className="hidden text-[11px] text-muted-light dark:text-muted-dark sm:block">{label}</span>
-              </div>
-              {i < stepLabels.length - 1 && (
-                <div className={`mx-2 h-0.5 flex-1 ${i < step ? 'bg-success-500' : 'bg-border-light dark:bg-border-dark'}`} />
-              )}
-            </div>
-          ))}
-        </div>
-
+      </aside>
+      <div className="orbit-wizard">
+        <p className="orbit-kicker" aria-live="polite">Step 0{step + 1} / 05</p>
         <AnimatePresence mode="wait">
           <motion.div
             key={step}
@@ -112,10 +96,11 @@ export function Onboarding() {
             {step === 1 && <StepSkills data={data} update={update} />}
             {step === 2 && <StepInterests data={data} update={update} />}
             {step === 3 && <StepCareerGoal data={data} update={update} />}
-            {step === 4 && <StepResume onDone={finishOnboarding} />}
+            {step === 4 && <fieldset disabled={saving}><StepResume onDone={finishOnboarding} /></fieldset>}
           </motion.div>
         </AnimatePresence>
 
+        {step === 4 && !saving && <Button variant="ghost" onClick={back}><ArrowLeft size={16}/> Back</Button>}
         {step < 4 && (
           <div className="mt-8 flex items-center justify-between">
             <Button variant="ghost" onClick={back} disabled={step === 0} icon={<ArrowLeft className="h-4 w-4" />}>
@@ -127,6 +112,6 @@ export function Onboarding() {
           </div>
         )}
       </div>
-    </div>
+    </main>
   );
 }

@@ -1,6 +1,7 @@
+import { AccountLayout } from '../../components/layout/AccountLayout';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Sparkles, LogIn } from 'lucide-react';
+import { LogIn } from 'lucide-react';
 import { Button, Input } from '../../components/ui';
 import { useToast } from '../../components/ui/Toast';
 import { useApp } from '../../context/AppContext';
@@ -38,23 +39,14 @@ export function Login() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-canvas-light dark:bg-canvas-dark px-4">
-      <div className="w-full max-w-sm">
-        <Link to="/" className="mb-8 flex items-center justify-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-600 text-white">
-            <Sparkles className="h-4.5 w-4.5" />
-          </div>
-          <span className="font-display text-lg font-bold">CareerAI</span>
-        </Link>
-
-        <div className="rounded-2xl border border-border-light dark:border-border-dark bg-surface-light dark:bg-surface-dark p-7 shadow-card dark:shadow-card-dark">
-          <h1 className="text-xl font-bold">Log in to your account</h1>
-          <p className="mt-1 text-sm text-muted-light dark:text-muted-dark">Continue building your career intelligence.</p>
+    <AccountLayout caption="Welcome back">
+          <h1 className="text-xl font-bold">Log in</h1>
+          <p className="mt-1 text-sm text-muted-light dark:text-muted-dark">Pick up where you left off.</p>
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-            <Input label="Email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} />
+            <Input label="Email" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} />
             <div>
-              <Input label="Password" type="password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} />
+              <Input label="Password" type="password" autoComplete="current-password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} />
               <Link to="/forgot-password" className="mt-1.5 inline-block text-xs font-medium text-primary-600 hover:text-primary-700 dark:text-primary-300">
                 Forgot password?
               </Link>
@@ -65,14 +57,11 @@ export function Login() {
           </form>
 
           <p className="mt-5 text-center text-sm text-muted-light dark:text-muted-dark">
-            Don\u2019t have an account?{' '}
+            Don’t have an account?{' '}
             <Link to="/signup" className="font-medium text-primary-600 hover:text-primary-700 dark:text-primary-300">
               Sign up
             </Link>
           </p>
-        </div>
-        <p className="mt-4 text-center text-xs text-muted-light dark:text-muted-dark">Demo mode — any email and password will work.</p>
-      </div>
-    </div>
+    </AccountLayout>
   );
 }

@@ -1,3 +1,4 @@
+import { ResumeController } from './resume.controller';
 import { Module } from '@nestjs/common';
 import { ProfilesService } from './profiles.service';
 import { ProfilesController } from './profiles.controller';
@@ -15,7 +16,7 @@ import { PROFILE_SKILLS_UPDATER } from '../shared/interfaces/profile-skills-upda
       useExisting: ProfilesService,
     },
   ],
-  controllers: [ProfilesController],
+  controllers: [ProfilesController, ResumeController],
   exports: [ProfilesService, ProfilesRepository, PROFILE_SKILLS_UPDATER],
 })
 export class ProfilesModule {}

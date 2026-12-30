@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication, ValidationPipe, VersioningType } from '@nestjs/common';
+import { BadRequestException, INestApplication, ValidationPipe, VersioningType } from '@nestjs/common';
 import * as request from 'supertest';
 import { ProfilesController } from '../../src/profiles/profiles.controller';
 import { ProfilesService } from '../../src/profiles/profiles.service';
@@ -18,7 +18,6 @@ describe('ProfilesController (e2e)', () => {
     }),
     updateProfile: jest.fn().mockImplementation((userId, dto, rawBody) => {
       if ('skills' in rawBody) {
-        const { BadRequestException } = require('@nestjs/common');
         throw new BadRequestException({
           code: 'SKILLS_FIELD_PROTECTED',
           message: 'The skills field is managed by the Resume Module and cannot be updated directly.',

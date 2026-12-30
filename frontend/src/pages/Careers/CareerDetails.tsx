@@ -14,7 +14,7 @@ export function CareerDetails() {
   const load = () => {
     if (!id) return;
     setCareer(undefined);
-    getCareerDetails(id).then((c) => setCareer(c ?? null));
+    getCareerDetails(id).then((c) => setCareer(c ?? null)).catch(() => setCareer(null));
   };
 
   useEffect(load, [id]);
@@ -30,7 +30,7 @@ export function CareerDetails() {
   }
 
   if (career === null) {
-    return <ErrorState message="Career not found." onRetry={load} />;
+    return <ErrorState message="Unable to load this career." onRetry={load} />;
   }
 
   return (
@@ -56,7 +56,7 @@ export function CareerDetails() {
             <h2 className="mb-3 text-base font-semibold">Overview</h2>
             <p className="text-sm leading-relaxed text-muted-light dark:text-muted-dark">
               A {career.title.toLowerCase()} typically works on {career.requiredSkills.slice(0, 3).join(', ')} and related tools to
-              deliver production-ready systems. Median compensation for this role is around {career.medianSalary}, with {career.demand.toLowerCase()} hiring demand.
+              deliver production-ready systems. Estimated compensation for this role is around {career.medianSalary}, with {career.demand.toLowerCase()} hiring demand.
             </p>
           </Card>
 
@@ -100,7 +100,8 @@ export function CareerDetails() {
                 </div>
               ))}
             </div>
-            <Link to="/roadmap" className="mt-4 inline-block text-sm font-medium text-primary-600 hover:text-primary-700 dark:text-primary-300">
+            <Link to={'/skill-gap?target=' + career.id} className="mt-4 mr-4 inline-block text-sm text-primary-600 dark:text-primary-300">Analyze skill gaps</Link>
+            <Link to={'/roadmap?target=' + career.id} className="mt-4 inline-block text-sm font-medium text-primary-600 hover:text-primary-700 dark:text-primary-300">
               View your personalized roadmap →
             </Link>
           </Card>
@@ -131,7 +132,7 @@ export function CareerDetails() {
                 </div>
               ))}
             </div>
-            <p className="mt-4 text-xs text-muted-light dark:text-muted-dark">Median salary: <span className="font-medium text-ink-light dark:text-ink-dark">{career.medianSalary}</span></p>
+            <p className="mt-4 text-xs text-muted-light dark:text-muted-dark">Catalog estimate: <span className="font-medium text-ink-light dark:text-ink-dark">{career.medianSalary}</span></p>
           </Card>
           <Link to="/jobs" className="flex items-center justify-center gap-1.5 rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-primary-700">
             <Sparkles className="h-4 w-4" /> Browse matching jobs

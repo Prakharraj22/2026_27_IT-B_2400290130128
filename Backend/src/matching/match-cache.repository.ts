@@ -23,36 +23,26 @@ export class MatchCacheRepository {
   }
 
   private getCacheKey(userId: string): string {
-    return `${this.CACHE_KEY_PREFIX}:${userId}:scores`;
+    return `${this.CACHE_KEY_PREFIX}:${userId}:minilm`;
   }
 
-  async getCachedMatches(userId: string): Promise<CachedMatch[] | null> {
+  async getCachedMatches(userId: string, version: string): Promise<CachedMatch[] | null> {
     try {
-      const key = this.getCacheKey(userId);
-      const exists = await this.redis.exists(key);
-      if (!exists) return null;
-
-      const raw = await this.redis.zrevrange(key, 0, -1, true);
-      if (!raw || raw.length === 0) return null;
-
-      const matches: CachedMatch[] = [];
-      for (let i = 0; i < raw.length; i += 2) {
-        matches.push({ jobId: raw[i], score: parseFloat(raw[i + 1]) });
-      }
-      return matches;
-    } catch (err) {
-      this.logger.warn(`Redis getCachedMatches failed: ${err.message}`);
+      if (this.redis.getClient()?.status !== 'ready') return null;
+      const raw = await this.redis.get(this.getCacheKey(userId));
+      if (!raw) return null;
+      const cached = JSON.parse(raw);
+      return cached.version === version ? cached.candidates : null;
+    } catch {
       return null;
     }
   }
 
-  async cacheMatches(userId: string, matches: CachedMatch[]): Promise<void> {
-    const key = this.getCacheKey(userId);
+  async cacheMatches(userId: string, candidates: CachedMatch[], version: string, matches: CachedMatch[]): Promise<void> {
     try {
-      for (const m of matches) {
-        await this.redis.zadd(key, m.score, m.jobId);
+      if (this.redis.getClient()?.status === 'ready') {
+        await this.redis.set(this.getCacheKey(userId), JSON.stringify({ version, candidates }), this.cacheTtl);
       }
-      await this.redis.expire(key, this.cacheTtl);
     } catch (err) {
       this.logger.warn(`Redis cacheMatches failed: ${err.message}`);
     }
@@ -77,7 +67,7 @@ export class MatchCacheRepository {
   async invalidateCache(userId: string): Promise<void> {
     try {
       const key = this.getCacheKey(userId);
-      await this.redis.del(key);
+      if (this.redis.getClient()?.status === 'ready') await this.redis.del(key);
     } catch (err) {
       this.logger.warn(`Redis invalidateCache failed: ${err.message}`);
     }

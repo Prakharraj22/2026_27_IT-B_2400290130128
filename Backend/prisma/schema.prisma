@@ -39,6 +39,7 @@ model Profile {
   experience      Json     @default("[]")
   certifications  Json     @default("[]")
   preferences     Json     @default("{}")
+  embeddingKey   String? @map("embedding_key")
   embedding       Unsupported("vector(1536)")?  // AI Worker owned
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
@@ -80,6 +81,7 @@ model Job {
   salaryMin      Int?     @map("salary_min")
   salaryMax      Int?     @map("salary_max")
   skillsRequired Json     @default("[]") @map("skills_required")
+  embeddingKey   String? @map("embedding_key")
   embedding      Unsupported("vector(1536)")?  // VECTOR_DIMENSION
   source         String
   sourceId       String   @map("source_id")  // deterministic dedup key

@@ -5,13 +5,16 @@ import { MatchCacheRepository } from '../../src/matching/match-cache.repository'
 import { ProfilesService } from '../../src/profiles/profiles.service';
 
 describe('MatchingService (Unit Tests)', () => {
+  const prepare = jest.fn();
   let service: MatchingService;
   let jobsRepo: jest.Mocked<JobsRepository>;
   let cacheRepo: jest.Mocked<MatchCacheRepository>;
   let profilesService: jest.Mocked<ProfilesService>;
 
   beforeEach(async () => {
+    prepare.mockReset().mockResolvedValue({ vector: [0.1, 0.2, 0.3], version: 'v1' });
     const mockJobsRepo = {
+      findByIds: jest.fn(async ids => new Map(await Promise.all(ids.map(async id => [id, await jobsRepo.findById(id)])))),
       findById: jest.fn(),
       findMany: jest.fn(),
       findSimilarJobs: jest.fn(),
@@ -32,6 +35,7 @@ describe('MatchingService (Unit Tests)', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         MatchingService,
+        { provide: 'EMBEDDING_PROVIDER', useValue: { prepare } },
         { provide: JobsRepository, useValue: mockJobsRepo },
         { provide: MatchCacheRepository, useValue: mockCacheRepo },
         { provide: ProfilesService, useValue: mockProfilesService },
@@ -46,7 +50,6 @@ describe('MatchingService (Unit Tests)', () => {
 
   describe('getMatches ranking algorithm', () => {
     it('should compute hybrid score with 80% semantic and 20% skill overlap', async () => {
-      profilesService.getProfileEmbedding.mockResolvedValue([0.1, 0.2, 0.3]);
       cacheRepo.getCachedMatches.mockResolvedValue(null);
 
       profilesService.getMyProfile.mockResolvedValue({
@@ -75,7 +78,7 @@ describe('MatchingService (Unit Tests)', () => {
     });
 
     it('should return helpful onboarding hint if user has no vector embedding yet', async () => {
-      profilesService.getProfileEmbedding.mockResolvedValue(null);
+      prepare.mockResolvedValue(null);
 
       const result = await service.getMatches('user-new', {}, 1, 10);
 
@@ -87,7 +90,6 @@ describe('MatchingService (Unit Tests)', () => {
       // Regression test: the cache key is per-user only, with no filter
       // fingerprint, so serving/writing it for a filtered request would
       // silently return results computed under different filters.
-      profilesService.getProfileEmbedding.mockResolvedValue([0.1, 0.2, 0.3]);
       profilesService.getMyProfile.mockResolvedValue({ skills: [] } as any);
       jobsRepo.findSimilarJobs.mockResolvedValue([{ id: 'job-1', score: 0.5 }]);
       jobsRepo.findById.mockResolvedValue({
@@ -103,7 +105,6 @@ describe('MatchingService (Unit Tests)', () => {
     });
 
     it('should use the cache when no filters are present', async () => {
-      profilesService.getProfileEmbedding.mockResolvedValue([0.1, 0.2, 0.3]);
       cacheRepo.getCachedMatches.mockResolvedValue([{ jobId: 'job-1', score: 0.9 }]);
       profilesService.getMyProfile.mockResolvedValue({ skills: [] } as any);
       jobsRepo.findById.mockResolvedValue({
@@ -114,7 +115,7 @@ describe('MatchingService (Unit Tests)', () => {
 
       await service.getMatches('user-1', {}, 1, 10);
 
-      expect(cacheRepo.getCachedMatches).toHaveBeenCalledWith('user-1');
+      expect(cacheRepo.getCachedMatches).toHaveBeenCalledWith('user-1', 'v1');
       expect(jobsRepo.findSimilarJobs).not.toHaveBeenCalled();
     });
   });
@@ -143,7 +144,7 @@ describe('MatchingService (Unit Tests)', () => {
         skillsRequired: ['Python', 'SQL', 'Tableau'],
       } as any);
 
-      cacheRepo.getDbMatches.mockResolvedValue([{ jobId: 'job-1', score: 0.85 }]);
+      jobsRepo.findSimilarJobs.mockResolvedValue([{ id: 'job-1', score: 0.85 }]);
 
       const explanation = await service.getMatchExplanation('user-1', 'job-1');
 
@@ -156,9 +157,8 @@ describe('MatchingService (Unit Tests)', () => {
       expect(explanation.scoreSource).toBe('ranked');
     });
 
-    it('should flag the score as estimated when the job was never actually ranked for this user', async () => {
-      // Regression test: previously this fell back to a hardcoded 0.7
-      // "similarity" with no way for callers to tell it wasn't a real score.
+    it('returns no numeric score for a profile without usable inputs', async () => {
+      prepare.mockResolvedValue(null);
       profilesService.getMyProfile.mockResolvedValue({ skills: ['Python'] } as any);
       jobsRepo.findById.mockResolvedValue({
         id: 'job-2',
@@ -169,7 +169,8 @@ describe('MatchingService (Unit Tests)', () => {
 
       const explanation = await service.getMatchExplanation('user-1', 'job-2');
 
-      expect(explanation.scoreSource).toBe('estimated');
+      expect(explanation.scoreSource).toBe('unavailable');
+      expect(explanation.finalScore).toBeNull();
     });
   });
 });

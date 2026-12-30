@@ -1,5 +1,4 @@
-import { apiRequest, simulateLatency } from './client';
-import { userInterests } from '../../data/users';
+import { apiRequest } from './client';
 import type { User, UserSkill, Project, Experience, Certification } from '../../types';
 
 // Shape returned by GET/PATCH /v1/profiles/me (see Backend/src/profiles/dto/profile-response.dto.ts).
@@ -56,7 +55,7 @@ function yearsFromExperienceLevel(level?: User['experienceLevel']): number | und
 // exactly this kind of flexible, non-core data.
 function toUser(p: BackendProfile): User {
   const prefs = p.preferences || {};
-  const filledFields = [p.fullName, p.headline, p.location, p.yearsExperience, p.skills?.length > 0].filter(Boolean).length;
+  const filledFields = [p.fullName, p.headline, p.location, p.yearsExperience != null, p.skills?.length > 0].filter(Boolean).length;
   return {
     id: p.userId,
     name: p.fullName || '',
@@ -79,31 +78,40 @@ export async function getProfile(): Promise<User> {
 
 // PATCH /v1/profiles/me — merges UI-only fields into `preferences` so a
 // partial update never clobbers previously stored preference data.
-export async function updateProfile(updates: Partial<User>): Promise<User> {
-  const current = await apiRequest<BackendProfile>('/profiles/me');
-  const nextPreferences = { ...current.preferences };
+export async function updateProfile(updates: Partial<User> & { manualSkills?: UserSkill[]; interests?: string[] }): Promise<User> {
+  const nextPreferences: Record<string, unknown> = {};
+  if (updates.manualSkills) nextPreferences.manualSkills = updates.manualSkills;
+  if (updates.interests) nextPreferences.interests = updates.interests;
   if (updates.education !== undefined) nextPreferences.education = updates.education;
   if (updates.graduationYear !== undefined) nextPreferences.graduationYear = updates.graduationYear;
   if (updates.targetCareer !== undefined) nextPreferences.targetCareer = updates.targetCareer;
 
-  const body: Record<string, unknown> = { preferences: nextPreferences };
+  const body: Record<string, unknown> = {};
+  if (Object.keys(nextPreferences).length) body.preferences = nextPreferences;
   if (updates.name !== undefined) body.fullName = updates.name;
   if (updates.location !== undefined) body.location = updates.location;
   if (updates.experienceLevel !== undefined) {
     const years = yearsFromExperienceLevel(updates.experienceLevel);
-    if (years !== undefined) body.yearsExperience = years;
+    body.yearsExperience = years ?? null;
   }
 
   const updated = await apiRequest<BackendProfile>('/profiles/me', { method: 'PATCH', body });
   return toUser(updated);
 }
 
-// GET /v1/profiles/me (skills subset). Proficiency has no backend equivalent
-// yet — skills are plain strings owned by the Resume Module — so it's shown
-// as a placeholder until that module supplies real proficiency levels.
 export async function getSkills(): Promise<UserSkill[]> {
   const profile = await apiRequest<BackendProfile>('/profiles/me');
-  return (profile.skills || []).map((name) => ({ name, proficiency: 'Intermediate' as const }));
+  const manual = profile.preferences?.manualSkills;
+  const levels = new Map<string, UserSkill['proficiency']>();
+  if (Array.isArray(manual)) {
+    for (const skill of manual) {
+      if (typeof skill?.name === 'string') levels.set(skill.name.trim().toLowerCase(), skill.proficiency);
+    }
+  }
+  return profile.skills.map(name => ({
+    name, proficiency: levels.get(name.toLowerCase()) ?? 'Intermediate',
+    imported: !levels.has(name.toLowerCase()),
+  }));
 }
 
 // Projects/Experience/Certifications live directly on Profile (JSONB arrays,
@@ -168,8 +176,7 @@ export async function removeCertification(id: string): Promise<Certification[]> 
   return updated.certifications || [];
 }
 
-// The backend has no Interests field yet (it wasn't part of the original
-// Profile schema and there's no dedicated UI to edit it) — kept mocked.
 export async function getInterests(): Promise<string[]> {
-  return simulateLatency(userInterests);
+  const { preferences } = await apiRequest<BackendProfile>('/profiles/me');
+  return Array.isArray(preferences?.interests) ? preferences.interests.filter(v => typeof v === 'string') : [];
 }

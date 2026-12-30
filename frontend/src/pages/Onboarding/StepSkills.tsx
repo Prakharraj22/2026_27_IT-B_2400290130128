@@ -25,9 +25,9 @@ export function StepSkills({ data, update }: { data: OnboardingData; update: (u:
       <h2 className="text-lg font-bold">Your Skills</h2>
       <p className="mt-1 text-sm text-muted-light dark:text-muted-dark">Search and add the skills you already have.</p>
 
-      <div className="mt-5 flex gap-2">
+      <div className="mt-5 flex flex-col gap-2 sm:flex-row">
         <SearchBar value={query} onChange={setQuery} placeholder="Search skills, e.g. Java, React..." className="flex-1" />
-        <Select value={proficiency} onChange={(e) => setProficiency(e.target.value as Proficiency)} className="w-36">
+        <Select value={proficiency} onChange={(e) => setProficiency(e.target.value as Proficiency)} aria-label="Skill proficiency" className="sm:w-36">
           <option>Beginner</option>
           <option>Intermediate</option>
           <option>Advanced</option>

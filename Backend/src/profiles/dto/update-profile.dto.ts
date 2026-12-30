@@ -4,6 +4,10 @@ import { Type } from 'class-transformer';
 import { ProjectDto, ExperienceDto, CertificationDto } from './profile-items.dto';
 
 export class UpdateProfileDto {
+  @IsOptional()
+  @IsString()
+  toggleSavedJobId?: string;
+
   @ApiPropertyOptional({ example: 'Jane Doe' })
   @IsOptional()
   @IsString()

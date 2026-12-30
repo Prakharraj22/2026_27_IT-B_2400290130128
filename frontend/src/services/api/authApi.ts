@@ -1,4 +1,4 @@
-import { apiRequest, setTokens, clearTokens, getRefreshToken, simulateLatency } from './client';
+import { BASE_URL, getAccessToken, apiRequest, setTokens, clearTokens, getRefreshToken, simulateLatency } from './client';
 import { getProfile, updateProfile } from './profileApi';
 import type { User } from '../../types';
 
@@ -42,10 +42,16 @@ export async function signup(name: string, email: string, password: string): Pro
 // POST /v1/auth/logout — best-effort; local session is cleared regardless.
 export async function logout(): Promise<void> {
   const refreshToken = getRefreshToken();
-  if (refreshToken) {
-    await apiRequest('/auth/logout', { method: 'POST', body: { refreshToken } }).catch(() => undefined);
-  }
+  const accessToken = getAccessToken();
   clearTokens();
+  if (accessToken && refreshToken) {
+    await fetch(`${BASE_URL}/auth/logout`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ refreshToken }),
+      keepalive: true,
+    }).catch(() => undefined);
+  }
 }
 
 // POST /v1/auth/forgot-password — not implemented by the backend yet (no

@@ -1,19 +1,18 @@
+import { useToast } from '../../components/ui/Toast';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Sparkles, Check, Circle, ArrowRight } from 'lucide-react';
+import { Check, Circle, ArrowRight } from 'lucide-react';
 import { Topbar } from '../../components/layout/Topbar';
-import { Card, Badge, CircularProgress, ProgressBar, Button, SkeletonCard } from '../../components/ui';
+import { Card, Badge, CircularProgress, ProgressBar, SkeletonCard } from '../../components/ui';
 import { AIInsight } from '../../components/dashboard/AIInsight';
 import { CareerCard } from '../../components/careers/CareerCard';
 import { JobCard } from '../../components/jobs/JobCard';
 import { RecentActivityList } from '../../components/dashboard/RecentActivityList';
 import { useApp } from '../../context/AppContext';
-import { getCareerRecommendations } from '../../services/api/careerApi';
-import { getRoadmap } from '../../services/api/roadmapApi';
+import { getPlan } from '../../services/api/careerApi';
 import { getRecommendedJobs, getRecommendedJobsHint, toggleSaveJob } from '../../services/api/jobsApi';
-import { getSkills } from '../../services/api/profileApi';
 import { recentActivity } from '../../data/notifications';
-import type { Career, RoadmapStep, Job, UserSkill } from '../../types';
+import type { Career, RoadmapStep, Job } from '../../types';
 
 export function Dashboard() {
   const { user } = useApp();
@@ -21,47 +20,52 @@ export function Dashboard() {
   const [roadmap, setRoadmap] = useState<RoadmapStep[] | null>(null);
   const [jobs, setJobs] = useState<Job[] | null>(null);
   const [jobsHint, setJobsHint] = useState<string | null>(null);
-  const [skills, setSkills] = useState<UserSkill[] | null>(null);
+  const [target, setTarget] = useState<string>();
 
   useEffect(() => {
-    getCareerRecommendations().then(setCareers);
-    getRoadmap().then(setRoadmap);
+    getPlan().then(plan => {
+      setCareers(plan.careers);
+      setTarget(plan.targetId);
+      setRoadmap(plan.steps);
+    }).catch(() => setCareers([]));
     getRecommendedJobs().then((result) => {
       setJobs(result);
       setJobsHint(getRecommendedJobsHint());
+    }).catch(() => {
+      setJobs([]);
+      setJobsHint('Recommendations could not load. Refresh the page to retry.');
     });
-    getSkills().then(setSkills);
   }, []);
 
-  const handleToggleSave = (id: string) => toggleSaveJob(id).then(setJobs);
+  const { showToast } = useToast();
+  const handleToggleSave = async (id: string) => {
+    try {
+      const saved = await toggleSaveJob(id);
+      setJobs(current => current?.map(job => job.id === id ? { ...job, saved } : job) ?? null);
+    } catch {
+      showToast('Could not update saved jobs.', 'error');
+    }
+  };
 
-  const topCareer = careers?.[0];
-  const nextRoadmapSteps = roadmap?.slice(2, 5) ?? [];
-  const skillsHave = skills?.slice(0, 3) ?? [];
+  const topCareer = careers?.find(c => c.id === target);
+  const nextRoadmapSteps = roadmap?.filter(s => s.status !== 'Completed').slice(0, 3) ?? [];
+  const skillsHave = topCareer?.matchingSkills.slice(0, 3) ?? [];
   const skillsGap = topCareer?.missingSkills.slice(0, 3) ?? [];
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  // Avoids "Good morning,  👋" (with an orphaned double space) for users
-  // who haven't set a name yet.
   const firstName = user?.name?.trim().split(' ')[0];
-  const greetingLine = firstName ? `${greeting}, ${firstName} 👋` : `${greeting} 👋`;
+  const greetingLine = firstName ? greeting + ', ' + firstName : greeting;
 
   return (
     <div>
-      <Topbar title={greetingLine} subtitle="Here's your career intelligence." />
-      <div className="mb-6 flex items-center justify-between lg:hidden">
-        <div>
-          <h1 className="text-xl font-bold">{greetingLine}</h1>
-          <p className="mt-1 text-sm text-muted-light dark:text-muted-dark">Here's your career intelligence.</p>
-        </div>
-      </div>
-
-      <div className="mb-6 flex justify-end">
-        <Link to="/careers">
-          <Button icon={<Sparkles className="h-4 w-4" />}>Analyze My Career</Button>
-        </Link>
-      </div>
+      <Topbar title="Dashboard" />
+      <section className="orbit-welcome">
+        <p className="orbit-kicker">Career overview</p>
+        <h2>{greetingLine}</h2>
+        <p>Here's your career intelligence.</p>
+        <Link to="/careers">Analyze My Career <ArrowRight size={17}/></Link>
+      </section>
 
       <div className="grid gap-5 lg:grid-cols-3">
         {/* A. Profile progress + B. Target career */}
@@ -82,14 +86,14 @@ export function Dashboard() {
           <div className="mb-3 flex items-center justify-between">
             <div>
               <p className="text-xs font-medium text-muted-light dark:text-muted-dark">Target Career</p>
-              <h3 className="text-base font-semibold text-ink-light dark:text-ink-dark">{user?.targetCareer}</h3>
+              <h3 className="text-base font-semibold text-ink-light dark:text-ink-dark">{topCareer?.title ?? user?.targetCareer}</h3>
             </div>
             {topCareer && <Badge variant="primary">{topCareer.alignment}% alignment</Badge>}
           </div>
           {topCareer && <ProgressBar value={topCareer.alignment} showLabel />}
           <div className="mt-4 flex flex-wrap gap-1.5">
             {skillsHave.map((s) => (
-              <Badge key={s.name} variant="success"><Check className="h-3 w-3" /> {s.name}</Badge>
+              <Badge key={s} variant="success"><Check className="h-3 w-3" /> {s}</Badge>
             ))}
             {skillsGap.slice(0, 1).map((s) => (
               <Badge key={s} variant="neutral">Next: {s}</Badge>
@@ -107,6 +111,7 @@ export function Dashboard() {
           </Link>
         </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {careers?.length === 0 && <p role="alert">Unable to load paths. Refresh to retry.</p>}
           {careers ? careers.slice(0, 3).map((c) => <CareerCard key={c.id} career={c} />) : [1, 2, 3].map((i) => <SkeletonCard key={i} />)}
         </div>
       </div>
@@ -121,7 +126,7 @@ export function Dashboard() {
           <p className="mb-2 text-xs font-medium text-muted-light dark:text-muted-dark">Skills you have</p>
           <div className="mb-4 flex flex-wrap gap-1.5">
             {skillsHave.map((s) => (
-              <Badge key={s.name} variant="success"><Check className="h-3 w-3" /> {s.name}</Badge>
+              <Badge key={s} variant="success"><Check className="h-3 w-3" /> {s}</Badge>
             ))}
           </div>
           <p className="mb-2 text-xs font-medium text-muted-light dark:text-muted-dark">Skills to develop</p>

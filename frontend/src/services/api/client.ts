@@ -4,6 +4,7 @@
 
 export const BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) || 'http://localhost:3000/v1';
 
+export const SESSION_KEY = 'careerai-session-id';
 const ACCESS_TOKEN_KEY = 'careerai-access-token';
 const REFRESH_TOKEN_KEY = 'careerai-refresh-token';
 
@@ -37,7 +38,13 @@ export function hasAuthTokens(): boolean {
   return !!getRefreshToken();
 }
 
+let session = 0;
+const sessionId = () => localStorage.getItem(SESSION_KEY);
+
 export function setTokens(accessToken: string, refreshToken: string): void {
+  session++;
+  refreshInFlight = null;
+  localStorage.setItem(SESSION_KEY, crypto.randomUUID());
   localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
   localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
 }
@@ -47,6 +54,9 @@ export function setAccessToken(accessToken: string): void {
 }
 
 export function clearTokens(): void {
+  session++;
+  refreshInFlight = null;
+  localStorage.removeItem(SESSION_KEY);
   localStorage.removeItem(ACCESS_TOKEN_KEY);
   localStorage.removeItem(REFRESH_TOKEN_KEY);
 }
@@ -65,25 +75,23 @@ async function refreshAccessToken(): Promise<string | null> {
   if (!refreshToken) return null;
 
   if (!refreshInFlight) {
+    const owner = session;
+    const identity = sessionId();
     refreshInFlight = fetch(`${BASE_URL}/auth/refresh`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refreshToken }),
-    })
-      .then(async (res) => {
-        if (!res.ok) return null;
-        const body = await res.json();
-        // The backend rotates the refresh token on every use (single-use,
-        // reuse-detected) and returns the new one — it must be persisted
-        // here, or the NEXT refresh attempt will present an already-revoked
-        // token and the backend will kill the whole session as "reused".
-        setTokens(body.accessToken, body.refreshToken);
-        return body.accessToken as string;
-      })
-      .catch(() => null)
-      .finally(() => {
-        refreshInFlight = null;
-      });
+    }).then(async res => {
+      if (res.status === 401) return null;
+      if (!res.ok) throw new ApiError(res.status, 'REFRESH_FAILED', 'Please retry.');
+      const body = await res.json();
+      if (owner !== session || identity !== sessionId() || refreshToken !== getRefreshToken()) throw new Error('Session changed');
+      setAccessToken(body.accessToken);
+      localStorage.setItem(REFRESH_TOKEN_KEY, body.refreshToken);
+      return body.accessToken as string;
+    }).finally(() => {
+      if (owner === session) refreshInFlight = null;
+    });
   }
 
   return refreshInFlight;
@@ -96,9 +104,15 @@ interface RequestOptions {
 }
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}, isRetry = false): Promise<T> {
+  const owner = session;
+  const identity = sessionId();
+  const checkSession = () => {
+    if (auth && (owner !== session || identity !== sessionId())) throw new Error('Session changed');
+  };
   const { method = 'GET', body, auth = true } = options;
 
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (body instanceof FormData) delete headers['Content-Type'];
   if (auth) {
     const token = getAccessToken();
     if (token) headers.Authorization = `Bearer ${token}`;
@@ -107,11 +121,16 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}, 
   const res = await fetch(`${BASE_URL}${path}`, {
     method,
     headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: body instanceof FormData ? body : body !== undefined ? JSON.stringify(body) : undefined,
   });
 
+  checkSession();
   if (res.status === 401 && auth && !isRetry) {
+    if (headers.Authorization !== `Bearer ${getAccessToken()}` && getAccessToken()) {
+      return apiRequest<T>(path, options, true);
+    }
     const newAccessToken = await refreshAccessToken();
+    checkSession();
     if (newAccessToken) {
       return apiRequest<T>(path, options, true);
     }
@@ -124,6 +143,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}, 
 
   const payload = await res.json().catch(() => null);
 
+  checkSession();
   if (!res.ok) {
     const err = payload?.error;
     throw new ApiError(res.status, err?.code || 'UNKNOWN_ERROR', err?.message || 'Something went wrong.', err?.details || {});

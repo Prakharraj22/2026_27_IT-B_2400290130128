@@ -14,7 +14,7 @@ export function Topbar({ title, subtitle }: { title: string; subtitle?: string }
   const ThemeIcon = themeIcons[theme];
 
   return (
-    <div className="mb-6 hidden items-center justify-between lg:flex">
+    <div className="orbit-bar mb-6 hidden items-center justify-between lg:flex">
       <div>
         <h1 className="text-2xl font-bold">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-muted-light dark:text-muted-dark">{subtitle}</p>}

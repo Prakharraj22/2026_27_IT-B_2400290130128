@@ -9,6 +9,10 @@ import type { NotificationItem } from '../../types';
 
 let store: NotificationItem[] = [...initialNotifications];
 
+export function resetNotificationState() {
+  store = [...initialNotifications];
+}
+
 // GET /v1/notifications
 export async function getNotifications(): Promise<NotificationItem[]> {
   return simulateLatency(store, 300);

@@ -176,3 +176,42 @@ npm run test:e2e
 - **Market Data:** Ingestion currently operates against deterministic synthetic fixtures (`synthetic-mock`). Integrating a live job aggregator (e.g. Adzuna) is achieved by implementing `IJobFetcher`.
 - **AI Worker:** Real AI inference is represented by `MockEmbeddingProvider`. Production deployment integrates with the dedicated AI/ML Worker service via the provided interface.
 - **Microservices Extraction:** When scaling demands service extraction, each directory (`auth`, `profiles`, `matching`, `market-intel`) is already bounded and can be lifted directly into a standalone service.
+
+## Local semantic matching
+
+Run these commands from Backend with Node 24 and a PostgreSQL database with pgvector in public.
+
+```sh
+npm ci
+npx prisma migrate deploy
+npx prisma generate
+npm run build
+npm run test:live
+```
+
+The live check requires a localhost database. It generates missing job embeddings, creates two temporary accounts and jobs, and cleans up those fixtures. It runs the authenticated API with PostgreSQL and bypasses Redis.
+
+The first ranking request downloads Xenova/all-MiniLM-L6-v2 (quantized ONNX) to .models if needed. Keep this directory writable and persistent. Profile and job text are encoded locally. Zero padding preserves cosine distance for 384-dimensional output in the existing vector(1536) columns.
+
+Requests check the catalog for changed text and embed changed jobs on demand. Profile vectors use the career goal, headline, skills, interests, work roles, projects and education. The top 100 semantic candidates are ranked by 80% nonnegative cosine similarity and 20% coverage of unique required skills. Scores express ranking relevance, not hiring probabilities. The detail endpoint recomputes the score for one job. Empty profiles get a prompt to add information. Redis is optional for recommendation reads.
+
+## Windows development with local PostgreSQL and WSL Redis
+
+Run these commands in the Backend directory. Docker Engine and Compose run inside
+Ubuntu-22.04 on WSL 2. PostgreSQL stays on Windows. Only Redis starts in Docker.
+
+```powershell
+npm run redis:start
+npm run lint
+npm run build
+npm run test:live:redis
+```
+
+Run redis:start again after a Windows restart or WSL shutdown. It starts the Redis 7
+container on 127.0.0.1:6379 with append-only persistence and keeps a hidden WSL
+session alive until the container stops. Use npm run redis:stop to stop it.
+The Redis live check uses disposable accounts and verifies a positive cache TTL
+and repeat ranking. The regular test:live command still bypasses Redis.
+
+ESLint 9 reads eslint.config.cjs. Use npm run lint for checks, npm run lint:fix
+for automated fixes and npm run format for Prettier formatting.

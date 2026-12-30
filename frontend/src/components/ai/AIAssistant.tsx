@@ -75,7 +75,7 @@ export function AIAssistant() {
     <>
       <button
         onClick={() => setOpen((o) => !o)}
-        aria-label="Open CareerAI Assistant"
+        aria-expanded={open} aria-label={open ? 'Close CareerAI Assistant' : 'Open CareerAI Assistant'}
         className="fixed bottom-5 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-primary-600 text-white shadow-xl transition-transform hover:scale-105 active:scale-95"
       >
         {open ? <X className="h-5 w-5" /> : <Sparkles className="h-5 w-5" />}

@@ -1,3 +1,4 @@
+import { useToast } from '../../components/ui/Toast';
 import { useEffect, useMemo, useState } from 'react';
 import { Topbar } from '../../components/layout/Topbar';
 import { SearchBar, FilterGroup, FilterChip, SkeletonCard, EmptyState } from '../../components/ui';
@@ -19,12 +20,23 @@ export function Jobs() {
     getRecommendedJobs().then((result) => {
       setJobs(result);
       setNoMatchesHint(getRecommendedJobsHint());
+    }).catch(() => {
+      setJobs([]);
+      setNoMatchesHint('Recommendations could not load. Refresh the page to retry.');
     });
   }, []);
 
   const noFiltersApplied = !query && !remoteOnly && !activeType;
 
-  const handleToggleSave = (id: string) => toggleSaveJob(id).then(setJobs);
+  const { showToast } = useToast();
+  const handleToggleSave = async (id: string) => {
+    try {
+      const saved = await toggleSaveJob(id);
+      setJobs(current => current?.map(job => job.id === id ? { ...job, saved } : job) ?? null);
+    } catch {
+      showToast('Could not update saved jobs.', 'error');
+    }
+  };
 
   const filtered = useMemo(() => {
     if (!jobs) return [];
